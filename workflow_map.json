@@ -1,0 +1,91 @@
+{
+  "workflow_name": "Black Friday Conditional Promotion",
+  "platform": "Vendure",
+  "intent": "Create a coupon-based promotion with conditional logic",
+  "inputs": {
+    "promotion_name": "Black Friday",
+    "coupon_code": "BF2024",
+    "discount_percentage": 20,
+    "minimum_order_total": 100,
+    "customer_group_name": "VIP"
+  },
+  "steps": [
+    {
+      "step_id": "fetch_customer_groups",
+      "description": "Resolve customer group IDs from names",
+      "api": {
+        "type": "query",
+        "name": "CustomerGroupList",
+        "inputs": {
+          "options": {
+            "take": 10,
+            "skip": 0
+          }
+        }
+      },
+      "outputs": {
+        "customer_group_id": "id where name == customer_group_name"
+      }
+    },
+    {
+      "step_id": "create_promotion",
+      "description": "Create base promotion",
+      "api": {
+        "type": "mutation",
+        "name": "CreatePromotion",
+        "inputs": {
+          "enabled": false,
+          "name": "{inputs.promotion_name}",
+          "conditions": [],
+          "actions": []
+        }
+      },
+      "outputs": {
+        "promotion_id": "id"
+      }
+    },
+    {
+      "step_id": "update_promotion_rules",
+      "description": "Attach conditions, actions, and coupon code",
+      "api": {
+        "type": "mutation",
+        "name": "UpdatePromotion",
+        "inputs": {
+          "id": "{outputs.create_promotion.promotion_id}",
+          "conditions": [
+            {
+              "code": "minimum_order_amount",
+              "arguments": [
+                {
+                  "name": "amount",
+                  "value": "{inputs.minimum_order_total * 100}"
+                }
+              ]
+            },
+            {
+              "code": "customer_group",
+              "arguments": [
+                {
+                  "name": "customerGroupId",
+                  "value": "{outputs.fetch_customer_groups.customer_group_id}"
+                }
+              ]
+            }
+          ],
+          "actions": [
+            {
+              "code": "order_percentage_discount",
+              "arguments": [
+                {
+                  "name": "discount",
+                  "value": "{inputs.discount_percentage}"
+                }
+              ]
+            }
+          ],
+          "couponCode": "{inputs.coupon_code}"
+        }
+      }
+    }
+  ]
+}
